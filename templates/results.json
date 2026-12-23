@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "comparisons": [
+    {
+      "id": "c1",
+      "claim": "REPLACE: the sentence that appears in the paper",
+      "metric": "REPLACE: metric name",
+      "direction": "higher",
+      "sample_unit": "task",
+      "n_planned": 0,
+      "n_executed": 0,
+      "n_excluded": 0,
+      "exclusion_reasons": [],
+      "estimate": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "ci_method": "REPLACE: bootstrap / analytic / exact",
+      "test": "REPLACE: paired or unpaired test, or 'descriptive'",
+      "p_value": null,
+      "attribution": false,
+      "negative_control": "REPLACE when attribution is true: the control that could have reproduced the effect"
+    }
+  ],
+  "multiplicity": {"n_tests": 1, "correction": "none"}
+}

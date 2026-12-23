@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "question": "REPLACE: the falsifiable question, not the topic",
+  "claim_delta": "REPLACE: compared with <specific prior result>, this establishes <specific thing> under <conditions>",
+  "strongest_alternative": "REPLACE: the explanation that would make your result uninteresting",
+  "searched_at": "YYYY-MM-DD",
+  "queries": [
+    {"query": "REPLACE: literal search string", "source": "arxiv", "date": "YYYY-MM-DD"}
+  ],
+  "neighbors": [
+    {
+      "id": "arXiv:0000.00000",
+      "title": "REPLACE: candidate title",
+      "relationship": "same_problem",
+      "delta": "REPLACE: what it establishes, and precisely how your claim differs",
+      "read": false
+    }
+  ],
+  "no_direct_neighbor_reason": "REPLACE only when no same_problem work was found: the search basis"
+}

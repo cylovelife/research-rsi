@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "question": "Does case folding recover the duplicate in this synthetic pair set?",
+  "hypothesis": "Case folding recovers one match while keeping the distinct pair apart.",
+  "baseline": "Compare the two input strings for exact equality.",
+  "candidate": "Compare the strings after applying Python str.casefold to both.",
+  "primary_metric": "Number of pairs classified according to the expected_match column.",
+  "acceptance_rule": "For this demo only, require both labels correct and one more correct than the baseline.",
+  "holdout_policy": "Both examples are visible development fixtures. No holdout or generalisation claim.",
+  "stop_rule": "Stop after both pairs. Do not call a model.",
+  "nearest_neighbor": "The exact string comparison baseline is the only reference in this teaching example.",
+  "alternative_explanations": "The examples were chosen to illustrate case differences and may overstate the benefit.",
+  "sample_unit": "One pair of synthetic titles",
+  "max_model_calls": 0,
+  "max_wall_minutes": 1,
+  "inputs": ["pairs.csv"]
+}

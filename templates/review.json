@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "claims": [
+    {
+      "id": "claim-001",
+      "text": "Replace with the exact claim to audit",
+      "kind": "numerical",
+      "scope": "Replace with the actual sample, version and limitations",
+      "evidence_ids": ["evidence-001"],
+      "requires_unseen": false
+    }
+  ],
+  "evidence": [
+    {
+      "id": "evidence-001",
+      "kind": "numerical",
+      "path": "replace/with/workspace-relative-evidence.json",
+      "sha256": "REPLACE_WITH_ACTUAL_SHA256",
+      "exposure": "development"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "run_id": "REPLACE-unique",
+  "started_at": "YYYY-MM-DDTHH:MM:SS+08:00",
+  "finished_at": "YYYY-MM-DDTHH:MM:SS+08:00",
+  "command": "REPLACE: the exact command, or the script path plus arguments",
+  "exit_code": 0,
+  "model_calls": 0,
+  "cost_cny": 0,
+  "metrics": {"REPLACE-metric": 0.0},
+  "artifacts": ["REPLACE/relative/output.json"],
+  "notes": "REPLACE: deviations from the protocol, if any, and why"
+}
