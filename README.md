@@ -51,3 +51,7 @@ ruff format --check src tests
 ```
 
 [同步范围与复现边界](docs/github-delivery.md)
+
+## 许可证
+
+本仓库的代码和随附文档采用 [MIT License](LICENSE)。

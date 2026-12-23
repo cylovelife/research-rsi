@@ -7,6 +7,7 @@ name = "research-rsi"
 version = "0.3.0"
 description = "Local protocol, ledger and evidence checks for an auditable research workflow"
 requires-python = ">=3.11"
+license = {file = "LICENSE"}
 dependencies = []
 
 [project.scripts]
