@@ -12,6 +12,8 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+from research_rsi.artifacts import read_object
+from research_rsi.protocol import model_call_limit
 from research_rsi.report import CheckReport, Issue
 
 LEDGER = "runs.jsonl"
@@ -37,6 +39,11 @@ def _entries(directory: Path) -> list[dict[str, object]]:
     return rows
 
 
+def _call_count(row: dict[str, object], protocol: dict[str, object]) -> int | None:
+    count = row.get("model_calls", None if protocol.get("schema_version") == 3 else 0)
+    return count if type(count) is int and count >= 0 else None
+
+
 def log_run(directory: Path, record: Path) -> dict[str, object]:
     """Append one run record; refuse duplicates and non-numeric metrics."""
     payload = json.loads(record.read_text(encoding="utf-8"))
@@ -48,8 +55,9 @@ def log_run(directory: Path, record: Path) -> dict[str, object]:
     exit_code = payload.get("exit_code")
     if type(exit_code) is not int:
         raise ValueError("exit_code must be an integer")
-    calls = payload.get("model_calls", 0)
-    if type(calls) is not int or calls < 0:
+    protocol = directory / "protocol.json"
+    spec = read_object(protocol) if protocol.is_file() else {}
+    if _call_count(payload, spec) is None:
         raise ValueError("model_calls must be a non-negative integer")
     cost = payload.get("cost_cny", 0)
     if isinstance(cost, bool) or not isinstance(cost, (int, float)) or cost < 0:
@@ -68,7 +76,6 @@ def log_run(directory: Path, record: Path) -> dict[str, object]:
     if any(row.get("run_id") == run_id for row in existing):
         raise FileExistsError(f"Run already logged: {run_id}")
 
-    protocol = directory / "protocol.json"
     freeze = directory / "freeze.json"
     entry: dict[str, object] = {
         **payload,
@@ -92,8 +99,13 @@ def report_runs(directory: Path) -> CheckReport:
         raise ValueError(f"No run ledger at {directory / LEDGER}")
     protocol = directory / "protocol.json"
     current = _digest(protocol) if protocol.is_file() else None
-    payload = json.loads(protocol.read_text(encoding="utf-8")) if protocol.is_file() else {}
-
+    payload = read_object(protocol) if protocol.is_file() else {}
+    budget = model_call_limit(payload) if protocol.is_file() else None
+    ceiling = str(budget) if budget is not None else "unbounded"
+    if not protocol.is_file():
+        ceiling = "unknown (no protocol)"
+    elif budget is None and payload["schema_version"] < 3:
+        ceiling += " (legacy zero)"
     failures = 0
     calls = 0
     cost = 0.0
@@ -109,7 +121,13 @@ def report_runs(directory: Path) -> CheckReport:
             )
         if row.get("exit_code") != 0:
             failures += 1
-        calls += int(row.get("model_calls", 0) or 0)
+        count = _call_count(row, payload)
+        if count is None:
+            issues.append(
+                Issue("invalid_model_calls", run_id, "Expected explicit non-negative model_calls")
+            )
+        else:
+            calls += count
         cost += float(row.get("cost_cny", 0) or 0)
         if not row.get("metrics"):
             issues.append(
@@ -121,8 +139,7 @@ def report_runs(directory: Path) -> CheckReport:
                 )
             )
 
-    budget = payload.get("max_model_calls")
-    if type(budget) is int and budget > 0 and calls > budget:
+    if budget is not None and calls > budget:
         issues.append(
             Issue(
                 "budget_exceeded",
@@ -138,6 +155,7 @@ def report_runs(directory: Path) -> CheckReport:
             f"runs: {len(rows)}",
             f"non-zero exits: {failures}",
             f"model calls: {calls}",
+            f"model call limit: {ceiling}",
             f"cost: {cost:.2f}",
             "Failed runs are data; deleting them is not.",
         ),

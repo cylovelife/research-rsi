@@ -4,7 +4,7 @@
   "claims": [
     {
       "id": "summary",
-      "text": "On 12 synthetic tasks, the mean error count fell by 2.",
+      "text": "On 12 synthetic tasks, the mean error count change was -2.",
       "scope": "Only this synthetic task set",
       "kind": "numerical",
       "evidence_ids": [
@@ -13,6 +13,20 @@
       "results_id": "table",
       "comparison_ids": [
         "delta"
+      ],
+      "value_checks": [
+        {
+          "index": 1,
+          "field": "denominator",
+          "comparison_id": "delta",
+          "decimals": 0
+        },
+        {
+          "index": 2,
+          "field": "estimate",
+          "comparison_id": "delta",
+          "decimals": 0
+        }
       ]
     }
   ],
@@ -20,7 +34,7 @@
     {
       "id": "table",
       "path": "records/results.json",
-      "sha256": "522afbd400cb949ea8c8012e0c14ca024f56b1e1af40b92f1670e88e721114e1",
+      "sha256": "df21cf288a549f4533b5e0e02df69e317279ed29915ca84a86484ec3c33187b0",
       "kind": "numerical",
       "exposure": "development"
     }

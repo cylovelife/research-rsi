@@ -216,6 +216,8 @@ def _evaluate(root: Path, plan: Plan, protocol_hash: str) -> Evaluation:
     gain = delta if higher else -delta
     lower_gain = _number(primary["ci_low"]) if higher else -_number(primary["ci_high"])
     reasons = []
+    if any("interval_kind" in row and row["interval_kind"] != "confidence" for row in rows):
+        reasons.append("Descriptive ranges cannot support workflow adoption")
     if len(plan.tasks) < 8:
         reasons.append("Fewer than eight paired tasks")
     if data.get("exposure") != "unseen":

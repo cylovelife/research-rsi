@@ -83,3 +83,59 @@ def test_small_sample_is_a_warning_not_a_block(tmp_path: Path) -> None:
 
 def test_template_placeholder_blocks(tmp_path: Path) -> None:
     assert "placeholder_text" in codes(ledger(tmp_path, claim="REPLACE: the sentence"))
+
+
+def test_missing_outcome_bounds_and_observed_rate(tmp_path: Path) -> None:
+    row = dict(
+        n_planned=40,
+        n_executed=39,
+        n_excluded=0,
+        exclusion_reasons=[],
+        numerator=16,
+        unit="proportion",
+        denominator_basis="planned",
+        estimate=16 / 40,
+        ci_low=16 / 40,
+        ci_high=17 / 40,
+        interval_kind="identification",
+    )
+    assert not codes(ledger(tmp_path, **row))
+    row.update(denominator_basis="executed")
+    assert "ratio_mismatch" in codes(ledger(tmp_path, **row))
+    row.update(estimate=16 / 39, interval_kind="exact", ci_low=16 / 39, ci_high=16 / 39)
+    assert not codes(ledger(tmp_path, **row))
+    row.update(denominator=40)
+    assert "denominator_mismatch" in codes(ledger(tmp_path, **row))
+
+
+def test_interval_and_denominator_contract(tmp_path: Path) -> None:
+    for kind in ("confidence", "identification", "sensitivity"):
+        assert "empty_interval" in codes(
+            ledger(tmp_path, interval_kind=kind, ci_low=0.42, ci_high=0.42)
+        )
+    assert "empty_interval" in codes(ledger(tmp_path, ci_low=0.42, ci_high=0.42))
+    for invalid in (
+        dict(interval_kind="exact"),
+        dict(interval_kind="bogus"),
+        dict(denominator_basis="other"),
+        dict(denominator=55),
+        dict(numerator=11),
+        dict(statistic_source=""),
+        dict(contrast=""),
+        dict(trigger=""),
+        dict(denominator_basis="executed", denominator=True),
+        dict(denominator_basis="analyzed", numerator=56, unit="proportion"),
+    ):
+        assert codes(ledger(tmp_path, **invalid))
+    assert not codes(
+        ledger(
+            tmp_path,
+            denominator_basis="analyzed",
+            denominator=55,
+            numerator=11,
+            unit="percent",
+            estimate=20,
+            ci_low=10,
+            ci_high=30,
+        )
+    )

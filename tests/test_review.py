@@ -180,3 +180,26 @@ def test_cli_exit_codes_and_report(tmp_path: Path) -> None:
     result = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
     assert result.returncode == 1
     assert "error:" in result.stderr
+
+
+def test_peer_decision_needs_distinct_intact_submission(tmp_path: Path) -> None:
+    p = ledger(tmp_path, "decision_record")
+    data = json.loads(p.read_text())
+    data["claims"][0].update(
+        kind="peer_decision", verified_on="2026-12-12", evidence_ids=["e1", "pdf"]
+    )
+    data["evidence"].append(dict(data["evidence"][0], id="pdf", kind="submitted_manuscript"))
+    p.write_text(json.dumps(data))
+    assert "missing_submission" in codes(p, tmp_path)
+    draft = tmp_path / "submitted.pdf"
+    draft.write_bytes(b"synthetic submission")
+    data["evidence"][1].update(
+        path=draft.name, sha256=hashlib.sha256(draft.read_bytes()).hexdigest()
+    )
+    p.write_text(json.dumps(data))
+    assert audit_review(p, tmp_path).consistent
+    change(p, "claims", "verified_on", "2026-02-30")
+    with pytest.raises(ValueError, match="verified_on"):
+        audit_review(p, tmp_path)
+    change(p, "claims", "kind", "published")
+    assert "evidence_kind_mismatch" in codes(p, tmp_path)

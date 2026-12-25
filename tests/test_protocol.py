@@ -129,3 +129,15 @@ def test_schema_one_protocol_still_freezes(tmp_path: Path) -> None:
         protocol.pop(key, None)
     (cycle / "protocol.json").write_text(json.dumps(protocol))
     assert freeze_cycle(cycle)["files"]["protocol.json"]
+
+
+@pytest.mark.parametrize("calls", [-1, False, "1", 1.5])
+def test_new_protocol_defaults_to_zero_rejects_invalid_limit(tmp_path: Path, calls: object) -> None:
+    root = prepared_cycle(tmp_path)
+    p = root / "protocol.json"
+    data = json.loads(p.read_text())
+    assert data["schema_version"] == 3 and data["max_model_calls"] == 0
+    data.update(max_model_calls=calls)
+    p.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="max_model_calls"):
+        freeze_cycle(root)

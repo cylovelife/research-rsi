@@ -50,7 +50,11 @@
           4,
           3
         ]
-      }
+      },
+      "interval_kind": "confidence",
+      "denominator_basis": "analyzed",
+      "contrast": "candidate minus baseline",
+      "statistic_source": "mean of task pair differences"
     },
     {
       "id": "cost",
@@ -101,13 +105,17 @@
           5,
           7
         ]
-      }
+      },
+      "interval_kind": "confidence",
+      "denominator_basis": "analyzed",
+      "contrast": "candidate minus baseline",
+      "statistic_source": "mean of task pair differences"
     }
   ],
   "multiplicity": {
     "n_tests": 2,
     "correction": "Bonferroni (illustrative)"
   },
-  "protocol_sha256": "9cb9c33c8502a032058e1317ac8b053d461995e563924ee3e58f4e42531ee37d",
+  "protocol_sha256": "7cd20da6182ee797dce248270956d16c0b4b1398e590c6f64d0c82f9db822763",
   "exposure": "unseen"
 }

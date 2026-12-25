@@ -2,7 +2,7 @@
 name: research-rsi
 description: 用于跨论文资产管理、声明与证据审计、失败案例复盘、科研方法或 Skill 的配对评估和回滚。单篇研究与写作由 research-paper-writing 主导。
 metadata:
-  version: "0.6.0"
+  version: "0.6.1"
 ---
 
 # Research RSI
@@ -16,6 +16,7 @@ metadata:
 - 组织工作区时，按稿件、可复用代码、数据/运行记录、参考资料、方法与决策分开；论文与代码项目可以多对多。迁移前留内容指纹，保留冻结包和必要的兼容路径，验证相关依赖。
 - 按交付物选主流程。单篇选题、证明、实验、写作或投稿由可用的 research-paper-writing 或现有项目流程推进。需要追溯关键原句时读 [论文证据](references/paper-evidence.md)，仅处理受影响的结论。没有配套 Skill 时用现有材料继续，不循环调用。
 - 工作流改进读取 [references/methodology.md](references/methodology.md)。需要实验记录格式时读取 [references/cycle-contract.md](references/cycle-contract.md)。
+- 拒稿复盘先核实送审稿和决定记录。原句追溯用声明 ID 与比较 ID 区分同一行的多句话或同值的不同结果。v0.6.1 可逐个核验登记的数字，交接时列出未核部分。
 - v0.6 用 `audit-all <共同根> --ledgers <相对目录>` 指定账本位置，按任务加 `--require`。不递归，四项全缺返回 2。运行记录另查。
 
 ## 过程侧的机械检查
@@ -25,9 +26,9 @@ metadata:
 | 检查 | 能核对什么 |
 |---|---|
 | `check-novelty` | 检索记录、近邻标识、逐条差异和覆盖不足 |
-| `check-results` | 分母缺失；点估计落在区间外；多重比较未校正；归因无负对照 |
+| `check-results` | 分母依据与比例、区间类型与估计值、多重比较和归因对照 |
 | `audit-checklist` | 局限/算力/超参/不确定性/泄漏未写；跳项无理由 |
-| `log-run` / `report-runs` | 登记时与当前协议的差异、正数调用上限和已登记失败，无法发现手工删行或确认实际输入 |
+| `log-run` / `report-runs` | 协议变化、累计调用和失败。协议 v3 的 0 禁止调用，v1/v2 的 0 未设上限 |
 
 用法与字段见项目内 `docs/checks.md`（Skill 单独安装时不带此文件）。硬失败与警告分开：小样本可能触发提醒，低于近邻检查的最低数量会阻断该项结构检查。缺账本不等于通过。
 

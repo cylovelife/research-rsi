@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 from research_rsi.artifacts import digest, local_file, read_object
 from research_rsi.report import Issue
-from research_rsi.results import audit_results
+from research_rsi.results import audit_results, comparison_trace
+from research_rsi.values import NUMBER, check_values
 
 # Compatibility is a necessary structural condition, never a scientific judgement.
 REQUIRED_EVIDENCE = {
@@ -17,11 +19,12 @@ REQUIRED_EVIDENCE = {
     "empirical_effect": "empirical",
     "source_execution": "execution",
     "novelty": "literature",
+    "peer_decision": "decision_record",
     "submitted": "platform_submission",
     "published": "public_record",
     "user_reported_submission": "user_report",
 }
-EVIDENCE_KINDS = frozenset(REQUIRED_EVIDENCE.values()) | {"source"}
+EVIDENCE_KINDS = frozenset(REQUIRED_EVIDENCE.values()) | {"source", "submitted_manuscript"}
 EXPOSURES = frozenset({"development", "unseen", "not_applicable"})
 
 
@@ -44,6 +47,8 @@ class Claim:
     requires_unseen: bool
     results_id: str | None
     comparison_ids: tuple[str, ...]
+    value_checks: tuple[dict[str, object], ...]
+    verified_on: str | None
 
 
 @dataclass(frozen=True)
@@ -54,6 +59,9 @@ class ClaimLink:
     line: int | None
     scope: str
     comparisons: tuple[dict[str, object], ...]
+    value_checks: tuple[dict[str, object], ...]
+    unchecked_indices: tuple[int, ...]
+    verified_on: str | None
 
 
 @dataclass(frozen=True)
@@ -65,8 +73,9 @@ class ReviewReport:
     manuscript_sha256: str | None = None
     manuscript: str | None = None
     limitation: str = (
-        "Structural consistency only. Evidence types and exposure are self-declared; "
-        "read the sources to assess support, authenticity, novelty and scientific validity. "
+        "Only registered numeric literals are checked. Structural consistency only. "
+        "Evidence types and exposure are self-declared. "
+        "Read the sources to assess support, authenticity, novelty and scientific validity. "
         "No publication authorization follows."
     )
 
@@ -123,7 +132,15 @@ def _parse(payload: object) -> tuple[list[Claim], list[Evidence]]:
             tuple(_text(i) for i in _list(row["comparison_ids"]))
             if "comparison_ids" in row
             else (),
+            tuple(_object(i) for i in _list(row["value_checks"])) if "value_checks" in row else (),
+            _text(row["verified_on"]) if "verified_on" in row else None,
         )
+        if claim.kind == "peer_decision":
+            try:
+                if date.fromisoformat(claim.verified_on or "").isoformat() != claim.verified_on:
+                    raise ValueError
+            except ValueError as exc:
+                raise ValueError("peer_decision requires verified_on (YYYY-MM-DD)") from exc
         if bool(claim.results_id) != bool(claim.comparison_ids):
             raise ValueError("Supply results_id and comparison_ids together")
         if len(set(claim.comparison_ids)) != len(claim.comparison_ids):
@@ -147,22 +164,7 @@ def _comparisons(path: Path, issues: list[Issue]) -> dict[str, dict[str, object]
     for entry in rows:
         row = _object(entry)
         identifier = _text(row.get("id"))
-        result[identifier] = {
-            key: row[key]
-            for key in (
-                "id",
-                "claim",
-                "metric",
-                "sample_unit",
-                "estimate",
-                "ci_low",
-                "ci_high",
-                "n_planned",
-                "n_executed",
-                "n_excluded",
-            )
-        }
-        result[identifier]["n_analyzed"] = row["n_executed"] - row["n_excluded"]
+        result[identifier] = comparison_trace(row)
     return result
 
 
@@ -174,9 +176,14 @@ def _trace(
     issues: list[Issue],
 ) -> tuple[ClaimLink, ...]:
     cache: dict[str, dict[str, dict[str, object]]] = {}
+    # Match against the whole manuscript so a quote cannot drop a sign or suffix.
+    spans = set()
+    if manuscript and any(c.value_checks for c in claims):
+        spans = {m.span() for m in NUMBER.finditer(manuscript)}
     links = []
     for claim in claims:
         line = None
+        offset = None
         if manuscript is not None:
             start = manuscript.find(claim.text)
             if start < 0:
@@ -186,6 +193,7 @@ def _trace(
             elif manuscript.find(claim.text, start + 1) >= 0:
                 issues.append(Issue("ambiguous_claim", claim.id, "Quote a unique passage"))
             else:
+                offset = start
                 line = manuscript.count("\n", 0, start) + 1
         rows = []
         ref = claim.results_id
@@ -202,8 +210,21 @@ def _trace(
                         issues.append(Issue("unknown_comparison", claim.id, key))
                     else:
                         rows.append(cache[ref][key])
+        checks, unchecked = check_values(
+            claim.id, claim.text, offset, spans, claim.value_checks, rows, issues
+        )
         links.append(
-            ClaimLink(claim.id, claim.text, claim.evidence_ids, line, claim.scope, tuple(rows))
+            ClaimLink(
+                claim.id,
+                claim.text,
+                claim.evidence_ids,
+                line,
+                claim.scope,
+                tuple(rows),
+                checks,
+                unchecked,
+                claim.verified_on,
+            )
         )
     return tuple(links)
 
@@ -255,6 +276,15 @@ def audit_review(review_path: Path, workspace: Path) -> ReviewReport:
             for ref in claim.evidence_ids
             if ref in valid and valid[ref].kind == REQUIRED_EVIDENCE[claim.kind]
         ]
+        if claim.kind == "peer_decision" and not any(
+            ref in valid
+            and valid[ref].kind == "submitted_manuscript"
+            and valid[ref].sha256 not in {item.sha256 for item in supporting}
+            for ref in claim.evidence_ids
+        ):
+            issues.append(
+                Issue("missing_submission", claim.id, "Link a distinct submitted manuscript")
+            )
         if not supporting:
             issues.append(
                 Issue(

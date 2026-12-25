@@ -261,3 +261,165 @@ def test_trace_failures(tmp_path: Path, problem: str) -> None:
         (root / "records/results.json").write_text("{}")
     book.write_text(json.dumps(data))
     assert run("audit-review", book, "--workspace", root) != 0
+
+
+def bound_paper(tmp_path: Path, text: str, **binding: object) -> Path:
+    root = shutil.copytree(EXAMPLES / "paper", tmp_path / "ws")
+    book = root / "records/review.json"
+    p = root / "records/results.json"
+    results = json.loads(p.read_text())
+    row = results["comparisons"][0]
+    row.update(
+        unit="fraction_delta",
+        contrast="new minus old",
+        trigger="all tasks",
+        statistic_source="paired mean",
+        estimate=0.006324,
+        ci_low=0.005,
+        ci_high=0.01,
+        interval_kind="confidence",
+        denominator_basis="analyzed",
+    )
+    results["comparisons"].append(dict(row, id="other", estimate=0.006323))
+    results["multiplicity"].update(n_tests=2, correction="Holm")
+    p.write_text(json.dumps(results))
+    data = json.loads(book.read_text())
+    data["evidence"][0]["sha256"] = hashlib.sha256(p.read_bytes()).hexdigest()
+    check = dict(index=2, comparison_id="delta", field="estimate", decimals=3)
+    check.update(binding)
+    data["claims"][0].update(text=text, value_checks=[check])
+    book.write_text(json.dumps(data))
+    (root / "draft.md").write_text(text)
+    return book
+
+
+def test_bound_trace_is_partial_and_explicit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    p = bound_paper(tmp_path, "12 tasks, +0.632 pp and 0.632 pp")
+    assert run("audit-review", p, "--workspace", p.parents[1]) == 0
+    link = json.loads(capsys.readouterr().out)["links"][0]
+    row = link["comparisons"][0]
+    assert row["denominator"] == row["n_analyzed"] == 12
+    assert row["ci_method"] and row["interval_kind"] == "confidence"
+    assert row["contrast"] == "new minus old" and row["statistic_source"] == "paired mean"
+    assert row["trigger"] == "all tasks" and row["direction"] == "lower"
+    assert link["value_checks"][0]["verified"]
+    assert link["unchecked_indices"] == [1, 3]
+
+
+@pytest.mark.parametrize(
+    "literal",
+    [
+        "−0.632 pp",
+        "-0.632 pp",
+        "− 0.632 pp",
+        "0.632%",
+        "0.6320 pp",
+        "0.633 pp",
+        "0.632",
+        "0.632e1 pp",
+    ],
+)
+def test_wrong_sign_unit_or_precision_blocks(tmp_path: Path, literal: str) -> None:
+    p = bound_paper(tmp_path, "n=12, " + literal)
+    assert run("audit-review", p, "--workspace", p.parents[1]) == 2
+    assert run("audit-all", p.parents[1], "--ledgers", "records") == 2
+
+
+@pytest.mark.parametrize(
+    "binding",
+    [
+        dict(comparison_id="other"),
+        dict(index=3),
+        dict(index=True),
+        dict(field="claim"),
+        dict(decimals=-1),
+        dict(scale=-1),
+    ],
+)
+def test_invalid_value_mapping(tmp_path: Path, binding: dict[str, object]) -> None:
+    p = bound_paper(tmp_path, "12 tasks, +0.632 pp", **binding)
+    assert run("audit-review", p, "--workspace", p.parents[1]) != 0
+
+
+def test_binding_requires_manuscript(tmp_path: Path) -> None:
+    p = bound_paper(tmp_path, "12 tasks, +0.632 pp")
+    data = json.loads(p.read_text())
+    del data["manuscript"]
+    p.write_text(json.dumps(data))
+    assert run("audit-review", p, "--workspace", p.parents[1]) != 0
+
+
+@pytest.mark.parametrize("kind", ["exact", "sensitivity", "identification"])
+def test_descriptive_ranges_cannot_authorize_adoption(tmp_path: Path, kind: str) -> None:
+    root = cycle(tmp_path)
+    p = root / "results.json"
+    data = json.loads(p.read_text())
+    row = data["comparisons"][0]
+    row.update(interval_kind=kind)
+    if kind == "exact":
+        row.update(ci_low=row["estimate"], ci_high=row["estimate"])
+    p.write_text(json.dumps(data))
+    assert run("evaluate-workflow", root) == 2
+    assert decide(root, "adopt") != 0
+
+
+@pytest.mark.parametrize("manuscript", ["−0.006324", "10.006324", "0.0063241", "0.006324%"])
+def test_quote_must_not_clip_numeric_literal(tmp_path: Path, manuscript: str) -> None:
+    p = bound_paper(tmp_path, "0.006324", index=1, decimals=6)
+    (p.parents[1] / "draft.md").write_text(manuscript)
+    assert run("audit-review", p, "--workspace", p.parents[1]) == 2
+
+
+def test_duplicate_token_index_cannot_cover_two_comparisons(tmp_path: Path) -> None:
+    p = bound_paper(tmp_path, "12 tasks, +0.632 pp")
+    data = json.loads(p.read_text())
+    claim = data["claims"][0]
+    claim["comparison_ids"].append("other")
+    claim["value_checks"].append(dict(claim["value_checks"][0], comparison_id="other"))
+    p.write_text(json.dumps(data))
+    assert run("audit-review", p, "--workspace", p.parents[1]) == 1
+
+
+def test_proportion_and_counts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    text = "5/12 = 41.67％"
+    p = bound_paper(tmp_path, text)
+    data = json.loads(p.read_text())
+    claim = data["claims"][0]
+    claim["value_checks"] = [
+        dict(index=i, field=k, comparison_id="delta", decimals=2 if i == 3 else 0)
+        for i, k in enumerate(("numerator", "denominator", "estimate"), 1)
+    ]
+    table = p.with_name("results.json")
+    results = json.loads(table.read_text())
+    results["comparisons"][0].update(
+        unit="proportion", numerator=5, estimate=5 / 12, ci_low=0.3, ci_high=0.5
+    )
+    table.write_text(json.dumps(results))
+    data["evidence"][0]["sha256"] = hashlib.sha256(table.read_bytes()).hexdigest()
+    p.write_text(json.dumps(data))
+    assert run("audit-review", p, "--workspace", p.parents[1]) == 0
+    assert json.loads(capsys.readouterr().out)["links"][0]["unchecked_indices"] == []
+    claim["text"] = "5/11 = 41.67％"
+    (p.parents[1] / "draft.md").write_text(claim["text"])
+    p.write_text(json.dumps(data))
+    assert run("audit-review", p, "--workspace", p.parents[1]) == 2
+
+
+def test_legacy_unbound_never_implies_checked(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    p = bound_paper(tmp_path, "12 tasks, −0.632 pp")
+    data = json.loads(p.read_text())
+    del data["claims"][0]["value_checks"]
+    t = p.with_name("results.json")
+    table = json.loads(t.read_text())
+    del table["comparisons"][0]["denominator_basis"]
+    t.write_text(json.dumps(table))
+    data["evidence"][0]["sha256"] = hashlib.sha256(t.read_bytes()).hexdigest()
+    p.write_text(json.dumps(data))
+    assert run("audit-review", p, "--workspace", p.parents[1]) == 0
+    link = json.loads(capsys.readouterr().out)["links"][0]
+    assert link["value_checks"] == [] and link["unchecked_indices"] == [1, 2]
+    assert link["comparisons"][0]["denominator"] is None

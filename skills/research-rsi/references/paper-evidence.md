@@ -9,6 +9,10 @@
 3. 缺了哪一项就收窄对应措辞。例如只复算了 12 个开发样例，写清这 12 个样例上的数值变化，去掉对未知任务收益的许诺。若查出反例，联动处理摘要、表注、局限和回复中受影响的表达。
 4. 交付时按需给出原句位置、依据、修订、仍缺证据与会改变判断的观察。若已有同类失败可复用，按 [流程自评](evaluation.md) 记录来源与候选变化。普通交付不自动发起评测。
 
+## 同行决定与证据时间
+
+把实际送审稿的版本与指纹对回平台，记录能核实的范围。仅有指纹前缀就写明前缀。分列作者页状态、复核日期、评审各自的质疑和主席解释。没有主席说明时不从评分推断决定原因。先按当时可见稿件和附件核验，后补实验另列。v0.6.1 可用 `peer_decision` 声明，填 `verified_on`（YYYY-MM-DD），引用 `decision_record` 与内容不同的 `submitted_manuscript`。PDF 作为证据，`manuscript` 留给 UTF-8 文本。没有决定记录时明确缺口，投稿或公开凭据不能替代。
+
 ## 在有 Research RSI v0.6 的项目中
 
 先核实实际工具版本和工作区。仓库检出可从工程根用 `PYTHONPATH=src python3 -m research_rsi.cli --help`。独立安装 Skill 不会安装 CLI。无工具时直接读材料、人工对照，不报告机器检查通过。
@@ -18,5 +22,12 @@
 - 量化声明可在已有 `evidence_ids` 中选一份已登记指纹的结果账本作 `results_id`，另填 `comparison_ids` 数组。查 `links` 中的行号、范围和各比较。证据类型和开发/未见状态如实填写，不用统计表替代证明或原始执行证据。工具能查到 ID 和数字，仍须阅读正文是否准确表达了比较。未登记的句子不在检查范围。
 - 持续更新的台账用于导航。新引用通过 `snapshot <来源> <新文件>` 保存当时版本及 SHA-256，优先留存必要的原始回执。文件变化先重审受影响的声明，另记更正。不得用今天的内容重造早期快照。
 - 定位失败先检查稿件版本、路径根、原句歧义和证据指纹。旧账本不随新稿覆盖。项目提供的 `examples/paper/` 展示完整关联，项目外不假设该目录存在。
+
+## v0.6.1 核对结果时
+
+- 先读 `contrast` 的减法顺序、`trigger` 的决策条件、`unit` 的数值尺度和 `statistic_source` 的来源。`direction` 只指指标偏好。分开全体、可触发、方法分歧和事后效用不同的数量，最后一项只用于诊断。
+- `n_analyzed` 是执行减排除。按估计对象填 `denominator_basis` 为 planned、executed 或 analyzed。追溯输出 `denominator` 为空时回查原表。比例可用 `numerator` 配合 proportion 或 percent 核验未舍入估计。
+- `ci_method` 写实际算法，`interval_kind` 选 confidence、identification、sensitivity 或 exact。识别界、子集敏感性范围和抽样置信区间分开解释。有限枚举唯一精确值才用 exact 并令两端等于估计。
+- 同句多列按原句中的数字从 1 编号。在 `claims[].value_checks` 逐个登记，例如 `{"index":2,"comparison_id":"delta","field":"estimate","decimals":3}`。ID 须属于本句比较。计数精度为 0。比例 proportion 转 %、差值 fraction_delta 转 pp 时乘 100，已是 percent、pp 时不变。无后缀按原单位。核对 `verified` 及 `unchecked_indices`，对未核字段、表头、汉字数字和上下文另查原件。不得仅凭唯一原句或相同舍入值宣布全句核实。
 
 检索、确认实验、运行和投稿仍各有独立证据。追溯关系不证明论证成立，也不意味着允许公开材料。

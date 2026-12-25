@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypedDict, cast
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 TEXT_FIELDS_V1 = (
     "question",
@@ -44,9 +44,22 @@ class FreezeReceipt(TypedDict, total=False):
 def _text_fields(schema_version: int) -> tuple[str, ...]:
     if schema_version == 1:
         return TEXT_FIELDS_V1
-    if schema_version == 2:
+    if schema_version in (2, 3):
         return TEXT_FIELDS_V2
     raise ValueError(f"Unsupported protocol schema: {schema_version}")
+
+
+def model_call_limit(protocol: dict[str, object]) -> int | None:
+    """Resolve a frozen call ceiling without reinterpreting legacy zeroes."""
+    version = protocol.get("schema_version")
+    if type(version) is not int or version not in (1, 2, 3):
+        raise ValueError("Unsupported protocol schema")
+    calls = protocol.get("max_model_calls")
+    if version == 3 and calls is None:
+        return None
+    if type(calls) is not int or calls < 0:
+        raise ValueError("max_model_calls must be a non-negative integer")
+    return None if version < 3 and calls == 0 else calls
 
 
 def create_cycle(directory: Path) -> None:
@@ -99,9 +112,7 @@ def _protocol_inputs(directory: Path) -> list[str]:
         value = protocol.get(key)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"Protocol field must be filled: {key}")
-    calls = protocol.get("max_model_calls")
-    if type(calls) is not int or calls < 0:
-        raise ValueError("max_model_calls must be a non-negative integer")
+    model_call_limit(protocol)
     if schema_version >= 2:
         minutes = protocol.get("max_wall_minutes", 0)
         if type(minutes) is not int or minutes < 0:

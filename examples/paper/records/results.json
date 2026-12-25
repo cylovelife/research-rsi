@@ -16,7 +16,13 @@
       "ci_high": -1,
       "ci_method": "Synthetic interval for format demonstration only",
       "test": "descriptive",
-      "attribution": false
+      "attribution": false,
+      "unit": "errors per task",
+      "denominator_basis": "analyzed",
+      "interval_kind": "sensitivity",
+      "contrast": "candidate minus baseline",
+      "trigger": "all synthetic tasks",
+      "statistic_source": "synthetic mean difference"
     }
   ],
   "multiplicity": {

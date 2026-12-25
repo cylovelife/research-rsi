@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "question": "Does case folding recover the duplicate in this synthetic pair set?",
   "hypothesis": "Case folding recovers one match while keeping the distinct pair apart.",
   "baseline": "Compare the two input strings for exact equality.",

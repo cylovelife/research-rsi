@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "question": "Does a scope check reduce overclaims?",
   "hypothesis": "Fewer unsupported statements at limited review cost.",
   "baseline": "baseline.md",

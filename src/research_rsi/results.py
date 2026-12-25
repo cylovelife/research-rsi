@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
+from typing import cast
 
 from research_rsi.report import CheckReport, Issue, is_placeholder
 
@@ -51,6 +52,92 @@ def _require_number(
         issues.append(Issue("invalid_number", subject, f"{key} must be finite"))
         return None
     return float(value)
+
+
+def _denominator(row: dict[str, object], analyzed: int) -> int | None:
+    basis = row.get("denominator_basis")
+    if basis == "planned":
+        return cast(int, row["n_planned"])
+    if basis == "executed":
+        return cast(int, row["n_executed"])
+    if basis == "analyzed":
+        return analyzed
+    return None
+
+
+def comparison_trace(row: dict[str, object]) -> dict[str, object]:
+    """Project an audited comparison. Never infer a rate denominator from sample size."""
+    analyzed = cast(int, row["n_executed"]) - cast(int, row["n_excluded"])
+    fields = (
+        "id",
+        "claim",
+        "metric",
+        "sample_unit",
+        "estimate",
+        "ci_low",
+        "ci_high",
+        "n_planned",
+        "n_executed",
+        "n_excluded",
+        "exclusion_reasons",
+        "ci_method",
+        "interval_kind",
+        "direction",
+        "denominator_basis",
+        "numerator",
+        "unit",
+        "contrast",
+        "trigger",
+        "statistic_source",
+    )
+    return {
+        **{k: row.get(k) for k in fields},
+        "n_analyzed": analyzed,
+        "denominator": _denominator(row, analyzed),
+    }
+
+
+def _check_statistic(
+    row: dict[str, object],
+    analyzed: int | None,
+    estimate: float | None,
+    subject: str,
+    issues: list[Issue],
+) -> None:
+    for key in ("statistic_source", "contrast", "trigger", "unit"):
+        if key in row:
+            _require_text(row, key, subject, issues)
+    if "interval_kind" in row and row["interval_kind"] not in (
+        "confidence",
+        "identification",
+        "sensitivity",
+        "exact",
+    ):
+        issues.append(Issue("invalid_interval_kind", subject, "Unknown interval_kind"))
+    if analyzed is None or analyzed < 1:
+        return
+    denominator = _denominator(row, analyzed)
+    if denominator is None:
+        if any(k in row for k in ("denominator_basis", "denominator", "numerator")):
+            issues.append(Issue("invalid_basis", subject, "Specify planned, executed or analyzed"))
+        return
+    if "denominator" in row and _require_count(row, "denominator", subject, issues) != denominator:
+        issues.append(
+            Issue("denominator_mismatch", subject, "Count differs from denominator_basis")
+        )
+    if "numerator" in row:
+        count = _require_count(row, "numerator", subject, issues)
+        if count is None:
+            return
+        unit = row.get("unit")
+        if count > denominator or unit not in ("proportion", "percent"):
+            issues.append(
+                Issue("invalid_ratio", subject, "Use a subset count and proportion or percent")
+            )
+        elif estimate is not None:
+            expected = count / denominator * (100 if unit == "percent" else 1)
+            if not math.isclose(estimate, expected, rel_tol=1e-12, abs_tol=1e-15):
+                issues.append(Issue("ratio_mismatch", subject, "Estimate differs from count ratio"))
 
 
 def audit_results(path: Path) -> CheckReport:
@@ -121,8 +208,14 @@ def audit_results(path: Path) -> CheckReport:
         estimate = _require_number(row, "estimate", subject, issues)
         low = _require_number(row, "ci_low", subject, issues)
         high = _require_number(row, "ci_high", subject, issues)
+        _check_statistic(row, analyzed, estimate, subject, issues)
         if low is not None and high is not None:
-            if low >= high:
+            if row.get("interval_kind") == "exact":
+                if low != estimate or high != estimate:
+                    issues.append(
+                        Issue("invalid_exact", subject, "Exact endpoints must equal estimate")
+                    )
+            elif low >= high:
                 issues.append(Issue("empty_interval", subject, "ci_low must be below ci_high"))
             elif estimate is not None and not (low <= estimate <= high):
                 issues.append(
