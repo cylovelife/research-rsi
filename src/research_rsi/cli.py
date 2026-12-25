@@ -8,7 +8,8 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from research_rsi.audit import audit_workspace
+from research_rsi.artifacts import local_file, read_object, snapshot
+from research_rsi.audit import CHECKS, audit_workspace
 from research_rsi.checklist import PROFILES, audit_checklist
 from research_rsi.novelty import audit_novelty
 from research_rsi.protocol import create_cycle, freeze_cycle, verify_cycle
@@ -16,6 +17,14 @@ from research_rsi.report import CheckReport
 from research_rsi.results import audit_results
 from research_rsi.review import audit_review
 from research_rsi.runs import log_run, report_runs
+from research_rsi.workflow import (
+    DECISIONS,
+    audit_cases,
+    evaluate_workflow,
+    export_revision,
+    record_decision,
+    validate_plan,
+)
 
 EXIT_BLOCKED = 2
 
@@ -69,6 +78,28 @@ def _build_parser() -> argparse.ArgumentParser:
 
     everything = sub.add_parser("audit-all", help="run every check present in a workspace")
     everything.add_argument("workspace", type=Path)
+    everything.add_argument("--ledgers", type=Path, help="ledger directory relative to workspace")
+    everything.add_argument(
+        "--require", action="append", choices=sorted(CHECKS.values()), default=[]
+    )
+
+    copy = sub.add_parser("snapshot", help="copy one file to a new path and print SHA-256")
+    copy.add_argument("source", type=Path)
+    copy.add_argument("destination", type=Path)
+
+    cases = sub.add_parser("audit-cases", help="verify and group casebooks across papers")
+    cases.add_argument("directories", type=Path, nargs="+")
+
+    evaluate = sub.add_parser("evaluate-workflow", help="check a paired workflow comparison")
+    evaluate.add_argument("directory", type=Path)
+    decision = sub.add_parser("record-decision", help="write a create-only decision record")
+    decision.add_argument("directory", type=Path)
+    decision.add_argument("status", choices=DECISIONS)
+    decision.add_argument("--reason", required=True)
+    export = sub.add_parser("export-revision", help="recover baseline or export adopted candidate")
+    export.add_argument("directory", type=Path)
+    export.add_argument("revision", choices=("baseline", "candidate"))
+    export.add_argument("destination", type=Path)
     return parser
 
 
@@ -79,7 +110,27 @@ def main() -> int:
             create_cycle(args.directory)
             print("Created draft cycle; fill protocol.json before freezing.")
             return 0
+        if args.command == "snapshot":
+            print(snapshot(args.source, args.destination))
+            return 0
+        if args.command == "audit-cases":
+            print(json.dumps(audit_cases(args.directories), indent=2, ensure_ascii=False))
+            return 0
+        if args.command == "evaluate-workflow":
+            evaluation = evaluate_workflow(args.directory)
+            print(json.dumps(asdict(evaluation), indent=2, ensure_ascii=False))
+            return 0 if evaluation.eligible else EXIT_BLOCKED
+        if args.command == "record-decision":
+            record = record_decision(args.directory, args.status, args.reason)
+            print(json.dumps(record, indent=2, ensure_ascii=False))
+            return 0
+        if args.command == "export-revision":
+            print(export_revision(args.directory, args.revision, args.destination))
+            return 0
         if args.command == "freeze":
+            protocol = read_object(local_file(args.directory, "protocol.json"))
+            if "workflow" in protocol:
+                validate_plan(args.directory, protocol)
             print(
                 json.dumps(freeze_cycle(args.directory, args.anchor), indent=2, ensure_ascii=False)
             )
@@ -112,10 +163,14 @@ def main() -> int:
             return _print_report(report_runs(args.directory))
 
         blocked = False
-        for outcome in audit_workspace(args.workspace):
+        outcomes = audit_workspace(args.workspace, args.ledgers)
+        if all(item.status == "absent" for item in outcomes):
+            print("audit-all: no ledgers found; check --ledgers")
+            blocked = True
+        for outcome in outcomes:
             if outcome.status in {"absent", "invalid"}:
                 print(f"{outcome.name:10s} {outcome.status:8s} {outcome.detail}")
-                blocked = blocked or outcome.status == "invalid"
+                blocked = blocked or outcome.status == "invalid" or outcome.name in args.require
                 continue
             print(f"{outcome.name:10s} {outcome.status}")
             for issue in outcome.report.issues if outcome.report else ():
@@ -128,7 +183,7 @@ def main() -> int:
             else "audit-all: structurally consistent"
         )
         return EXIT_BLOCKED if blocked else 0
-    except (OSError, ValueError, FileExistsError) as exc:
+    except (OSError, ValueError, OverflowError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "research-rsi"
-version = "0.3.0"
-description = "Local protocol, ledger and evidence checks for an auditable research workflow"
+version = "0.6.0"
+description = "Offline paper evidence tracing and reversible research workflow evaluation"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
 dependencies = []

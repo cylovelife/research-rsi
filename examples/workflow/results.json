@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "comparisons": [
+    {
+      "id": "primary",
+      "claim": "Synthetic change in overclaims",
+      "metric": "overclaims",
+      "direction": "lower",
+      "sample_unit": "task",
+      "n_planned": 8,
+      "n_executed": 8,
+      "n_excluded": 0,
+      "exclusion_reasons": [],
+      "estimate": -2,
+      "ci_low": -2.5,
+      "ci_high": -1.5,
+      "ci_method": "Synthetic interval for format demonstration only",
+      "test": "descriptive",
+      "attribution": false,
+      "pairs": {
+        "t1": [
+          4,
+          1
+        ],
+        "t2": [
+          4,
+          3
+        ],
+        "t3": [
+          4,
+          1
+        ],
+        "t4": [
+          4,
+          3
+        ],
+        "t5": [
+          4,
+          1
+        ],
+        "t6": [
+          4,
+          3
+        ],
+        "t7": [
+          4,
+          1
+        ],
+        "t8": [
+          4,
+          3
+        ]
+      }
+    },
+    {
+      "id": "cost",
+      "claim": "Synthetic change in review_minutes",
+      "metric": "review_minutes",
+      "direction": "lower",
+      "sample_unit": "task",
+      "n_planned": 8,
+      "n_executed": 8,
+      "n_excluded": 0,
+      "exclusion_reasons": [],
+      "estimate": 1,
+      "ci_low": 0.5,
+      "ci_high": 1.5,
+      "ci_method": "Synthetic interval for format demonstration only",
+      "test": "descriptive",
+      "attribution": false,
+      "pairs": {
+        "t1": [
+          5,
+          5
+        ],
+        "t2": [
+          5,
+          7
+        ],
+        "t3": [
+          5,
+          5
+        ],
+        "t4": [
+          5,
+          7
+        ],
+        "t5": [
+          5,
+          5
+        ],
+        "t6": [
+          5,
+          7
+        ],
+        "t7": [
+          5,
+          5
+        ],
+        "t8": [
+          5,
+          7
+        ]
+      }
+    }
+  ],
+  "multiplicity": {
+    "n_tests": 2,
+    "correction": "Bonferroni (illustrative)"
+  },
+  "protocol_sha256": "9cb9c33c8502a032058e1317ac8b053d461995e563924ee3e58f4e42531ee37d",
+  "exposure": "unseen"
+}

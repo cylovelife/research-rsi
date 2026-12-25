@@ -9,6 +9,7 @@ checked mechanically. What this module cannot check is whether the number is rea
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 from research_rsi.report import CheckReport, Issue, is_placeholder
@@ -45,6 +46,9 @@ def _require_number(
     value = row.get(key)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         issues.append(Issue("invalid_number", subject, f"{key} must be a number"))
+        return None
+    if not math.isfinite(value):
+        issues.append(Issue("invalid_number", subject, f"{key} must be finite"))
         return None
     return float(value)
 
@@ -175,6 +179,8 @@ def audit_results(path: Path) -> CheckReport:
                 "underreported_tests", "multiplicity", "n_tests is below the number of comparisons"
             )
         )
+    if type(n_tests) is not int:
+        n_tests = len(comparisons)
     correction = str(multiplicity.get("correction", "")).strip().lower()
     if n_tests > 1 and correction in NO_CORRECTION:
         issues.append(

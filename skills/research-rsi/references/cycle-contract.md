@@ -14,3 +14,7 @@
 - 决定：adopt / reject / inconclusive / stopped、证据、适用边界、是否需要新任务族验证、回滚版本。
 
 `research-rsi` 的 `init-cycle / freeze / verify` 实现草稿创建、协议与指定输入的 hash 冻结和复核；`check-novelty / check-results / audit-checklist` 检查过程账本的形式；`log-run / report-runs` 维护运行台账；`audit-all` 汇总。填写非空文本不等于科学设计已经合格，`max_model_calls` 只是协议字段，执行预算由宿主管理。`inputs` 使用 cycle 目录内的相对路径，不指向协议本身或 freeze.json，也不通过软链越过该目录。它可以包含评估清单、配置或代码快照；不要把未授权再分发的数据拷进公开仓库。
+
+## v0.6 的可选工作流比较
+
+仅对评估研究方法或 Skill 的 cycle 使用 `protocol.workflow`。见[流程自评](evaluation.md)。普通研究的协议、结果及旧回执保留原格式。流程决策保存在 `decision.json`，原有 `decision.md` 可用于分析理由。每个 cycle 保存一组独立结论。需要新证据时新建版本。

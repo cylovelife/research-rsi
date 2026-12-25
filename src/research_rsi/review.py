@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from research_rsi.artifacts import digest, local_file, read_object
 from research_rsi.report import Issue
+from research_rsi.results import audit_results
 
 # Compatibility is a necessary structural condition, never a scientific judgement.
 REQUIRED_EVIDENCE = {
@@ -42,6 +42,18 @@ class Claim:
     scope: str
     evidence_ids: tuple[str, ...]
     requires_unseen: bool
+    results_id: str | None
+    comparison_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ClaimLink:
+    claim_id: str
+    text: str
+    evidence_ids: tuple[str, ...]
+    line: int | None
+    scope: str
+    comparisons: tuple[dict[str, object], ...]
 
 
 @dataclass(frozen=True)
@@ -49,6 +61,9 @@ class ReviewReport:
     checked_claims: int
     checked_evidence: int
     issues: tuple[Issue, ...]
+    links: tuple[ClaimLink, ...] = ()
+    manuscript_sha256: str | None = None
+    manuscript: str | None = None
     limitation: str = (
         "Structural consistency only. Evidence types and exposure are self-declared; "
         "read the sources to assess support, authenticity, novelty and scientific validity. "
@@ -57,7 +72,7 @@ class ReviewReport:
 
     @property
     def consistent(self) -> bool:
-        return not self.issues
+        return not any(issue.severity == "error" for issue in self.issues)
 
 
 def _object(value: object) -> dict[str, object]:
@@ -104,7 +119,15 @@ def _parse(payload: object) -> tuple[list[Claim], list[Evidence]]:
             *(_text(row.get(key)) for key in ("id", "text", "kind", "scope")),
             tuple(_text(ref) for ref in _list(row.get("evidence_ids"))),
             requires_unseen,
+            _text(row["results_id"]) if "results_id" in row else None,
+            tuple(_text(i) for i in _list(row["comparison_ids"]))
+            if "comparison_ids" in row
+            else (),
         )
+        if bool(claim.results_id) != bool(claim.comparison_ids):
+            raise ValueError("Supply results_id and comparison_ids together")
+        if len(set(claim.comparison_ids)) != len(claim.comparison_ids):
+            raise ValueError("Duplicate comparison ID")
         if claim.kind not in REQUIRED_EVIDENCE:
             raise ValueError(f"Unknown claim kind: {claim.kind}")
         claims.append(claim)
@@ -114,12 +137,75 @@ def _parse(payload: object) -> tuple[list[Claim], list[Evidence]]:
     return claims, evidence
 
 
-def _sha256(path: Path) -> str:
-    hasher = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            hasher.update(chunk)
-    return hasher.hexdigest()
+def _comparisons(path: Path, issues: list[Issue]) -> dict[str, dict[str, object]]:
+    report = audit_results(path)
+    issues.extend(report.issues)
+    if not report.consistent:
+        return {}
+    rows = _list(read_object(path)["comparisons"])
+    result = {}
+    for entry in rows:
+        row = _object(entry)
+        identifier = _text(row.get("id"))
+        result[identifier] = {
+            key: row[key]
+            for key in (
+                "id",
+                "claim",
+                "metric",
+                "sample_unit",
+                "estimate",
+                "ci_low",
+                "ci_high",
+                "n_planned",
+                "n_executed",
+                "n_excluded",
+            )
+        }
+        result[identifier]["n_analyzed"] = row["n_executed"] - row["n_excluded"]
+    return result
+
+
+def _trace(
+    claims: list[Claim],
+    valid: dict[str, Evidence],
+    workspace: Path,
+    manuscript: str | None,
+    issues: list[Issue],
+) -> tuple[ClaimLink, ...]:
+    cache: dict[str, dict[str, dict[str, object]]] = {}
+    links = []
+    for claim in claims:
+        line = None
+        if manuscript is not None:
+            start = manuscript.find(claim.text)
+            if start < 0:
+                issues.append(
+                    Issue("claim_not_found", claim.id, "Exact text missing from manuscript")
+                )
+            elif manuscript.find(claim.text, start + 1) >= 0:
+                issues.append(Issue("ambiguous_claim", claim.id, "Quote a unique passage"))
+            else:
+                line = manuscript.count("\n", 0, start) + 1
+        rows = []
+        ref = claim.results_id
+        if ref:
+            if ref not in claim.evidence_ids or ref not in valid:
+                issues.append(Issue("invalid_results_link", claim.id, "Need intact linked results"))
+            else:
+                if claim.requires_unseen and valid[ref].exposure != "unseen":
+                    issues.append(Issue("exposed_results", claim.id, "Results not declared unseen"))
+                if ref not in cache:
+                    cache[ref] = _comparisons(local_file(workspace, valid[ref].path), issues)
+                for key in claim.comparison_ids:
+                    if key not in cache[ref]:
+                        issues.append(Issue("unknown_comparison", claim.id, key))
+                    else:
+                        rows.append(cache[ref][key])
+        links.append(
+            ClaimLink(claim.id, claim.text, claim.evidence_ids, line, claim.scope, tuple(rows))
+        )
+    return tuple(links)
 
 
 def audit_review(review_path: Path, workspace: Path) -> ReviewReport:
@@ -127,7 +213,16 @@ def audit_review(review_path: Path, workspace: Path) -> ReviewReport:
     workspace = workspace.resolve()
     if not workspace.is_dir() or not review_path.resolve().is_relative_to(workspace):
         raise ValueError("Review file must be inside an existing workspace")
-    claims, evidence = _parse(json.loads(review_path.read_text(encoding="utf-8")))
+    payload = read_object(review_path)
+    claims, evidence = _parse(payload)
+    manuscript = None
+    source = None
+    fingerprint = None
+    if "manuscript" in payload:
+        source = _text(payload["manuscript"])
+        path = local_file(workspace, source)
+        manuscript = path.read_text(encoding="utf-8")
+        fingerprint = digest(path)
     issues = []
     valid = {}
     for item in evidence:
@@ -144,7 +239,7 @@ def audit_review(review_path: Path, workspace: Path) -> ReviewReport:
             issues.append(Issue("outside_workspace", item.id, "Evidence symlink escapes workspace"))
         elif not path.is_file():
             issues.append(Issue("missing_file", item.id, "Evidence is missing or not a file"))
-        elif _sha256(path) != item.sha256:
+        elif digest(path) != item.sha256:
             issues.append(
                 Issue("hash_mismatch", item.id, "Evidence changed; reassess affected claims")
             )
@@ -176,4 +271,5 @@ def audit_review(review_path: Path, workspace: Path) -> ReviewReport:
                     "No matching intact evidence declared unseen; do not relabel development data",
                 )
             )
-    return ReviewReport(len(claims), len(evidence), tuple(issues))
+    links = _trace(claims, valid, workspace, manuscript, issues)
+    return ReviewReport(len(claims), len(evidence), tuple(issues), links, fingerprint, source)

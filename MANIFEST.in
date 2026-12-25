@@ -1,0 +1,6 @@
+recursive-include docs *.md
+recursive-include examples/paper *.md *.json
+recursive-include examples/workflow *.md *.json
+recursive-include examples/title-matching *.json *.csv
+recursive-include skills/research-rsi *.md
+recursive-include templates *.md *.json

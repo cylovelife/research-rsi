@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "manuscript": "draft.md",
+  "claims": [
+    {
+      "id": "summary",
+      "text": "On 12 synthetic tasks, the mean error count fell by 2.",
+      "scope": "Only this synthetic task set",
+      "kind": "numerical",
+      "evidence_ids": [
+        "table"
+      ],
+      "results_id": "table",
+      "comparison_ids": [
+        "delta"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "table",
+      "path": "records/results.json",
+      "sha256": "522afbd400cb949ea8c8012e0c14ca024f56b1e1af40b92f1670e88e721114e1",
+      "kind": "numerical",
+      "exposure": "development"
+    }
+  ]
+}

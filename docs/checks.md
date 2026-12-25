@@ -56,4 +56,4 @@ PYTHONPATH=src python3 -m research_rsi.cli audit-all "$work"
 
 `audit-all` 在 `$work/research/` 中寻找前四种账本。如果目录不存在，则使用工作区根目录。运行记录由 `report-runs` 单独检查。
 
-查看每一项的状态。缺失标为 `absent`，即使全部缺失也可能返回 0。发现结构问题或账本解析失败时，汇总会标记 `blocked` 或 `invalid`，返回 2。单项命令遇到文件读取或格式错误通常返回 1。警告不会单独导致失败。
+查看每一项的状态。缺失标为 `absent`。v0.6 起全部缺失返回 2。指定 `--ledgers <相对工作区目录>` 可显式定位而不改变证据根目录。用可重复的 `--require evidence|novelty|results|checklist` 指定必查项，必查项缺失返回 2。不会递归扫描同名文件。发现结构问题或账本解析失败时，汇总会标记 `blocked` 或 `invalid`，返回 2。单项命令遇到文件读取或格式错误通常返回 1。警告不会单独导致失败。

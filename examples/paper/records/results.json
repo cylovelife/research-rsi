@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "comparisons": [
+    {
+      "id": "delta",
+      "claim": "Synthetic change in error count",
+      "metric": "error count",
+      "direction": "lower",
+      "sample_unit": "task",
+      "n_planned": 12,
+      "n_executed": 12,
+      "n_excluded": 0,
+      "exclusion_reasons": [],
+      "estimate": -2,
+      "ci_low": -3,
+      "ci_high": -1,
+      "ci_method": "Synthetic interval for format demonstration only",
+      "test": "descriptive",
+      "attribution": false
+    }
+  ],
+  "multiplicity": {
+    "n_tests": 1,
+    "correction": "none"
+  }
+}

@@ -9,14 +9,14 @@ from research_rsi.checklist import audit_checklist
 from research_rsi.novelty import audit_novelty
 from research_rsi.report import CheckReport
 from research_rsi.results import audit_results
-from research_rsi.review import audit_review
+from research_rsi.review import ReviewReport, audit_review
 
 
 @dataclass(frozen=True)
 class Outcome:
     name: str
     status: str
-    report: CheckReport | None = None
+    report: CheckReport | ReviewReport | None = None
     detail: str = ""
 
 
@@ -28,14 +28,22 @@ CHECKS = {
 }
 
 
-def audit_workspace(workspace: Path) -> list[Outcome]:
+def audit_workspace(workspace: Path, ledgers: Path | None = None) -> list[Outcome]:
     """Audit present ledgers; report absent ones as not present rather than passing."""
     workspace = workspace.resolve()
     research = workspace / "research"
     root = research if research.is_dir() else workspace
+    if ledgers is not None:
+        root = workspace / ledgers
+    root = root.resolve()
+    if not root.is_relative_to(workspace) or not root.is_dir():
+        raise ValueError("Ledger directory must be inside the workspace")
     outcomes: list[Outcome] = []
     for filename, name in CHECKS.items():
         path = root / filename
+        if not path.resolve().is_relative_to(workspace):
+            outcomes.append(Outcome(name, "invalid", detail="Ledger escapes workspace"))
+            continue
         if not path.is_file():
             outcomes.append(Outcome(name, "absent", detail=str(path)))
             continue

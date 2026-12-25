@@ -1,0 +1,39 @@
+{
+  "schema_version": 2,
+  "question": "Does a scope check reduce overclaims?",
+  "hypothesis": "Fewer unsupported statements at limited review cost.",
+  "baseline": "baseline.md",
+  "candidate": "candidate.md",
+  "primary_metric": "overclaims",
+  "acceptance_rule": "Require a reduction of at least 1 and a time increase of at most 2 minutes, including declared intervals.",
+  "holdout_policy": "Synthetic IDs simulate independent tasks only. No scientific evidence.",
+  "stop_rule": "Stop after all eight pairs or when the fixture is invalid.",
+  "nearest_neighbor": "Baseline numerical cross-check",
+  "alternative_explanations": "Longer editing alone might help.",
+  "sample_unit": "task",
+  "max_model_calls": 0,
+  "max_wall_minutes": 5,
+  "inputs": [
+    "baseline.md",
+    "candidate.md",
+    "cases.json",
+    "case-a.md",
+    "case-b.md"
+  ],
+  "workflow": {
+    "tasks": [
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7",
+      "t8"
+    ],
+    "direction": "lower",
+    "min_gain": 1,
+    "cost_metric": "review_minutes",
+    "max_cost_increase": 2
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "task_id": "dev-1",
+      "paper_id": "paper-a",
+      "stage": "draft",
+      "failure": "overclaim",
+      "observation": "A cached score was described as fresh evaluation.",
+      "change": "Preserve the evaluation scope",
+      "path": "case-a.md",
+      "sha256": "8aefe57ae24fcc590940aa32ce03b3366989c1db3b0511cb8866aa1e3ad7aa68"
+    },
+    {
+      "task_id": "dev-2",
+      "paper_id": "paper-b",
+      "stage": "draft",
+      "failure": "overclaim",
+      "observation": "A demonstration was reported as a replication.",
+      "change": "Preserve the evaluation scope",
+      "path": "case-b.md",
+      "sha256": "b682947d4cb8ca7eb53db8102805e0d7d683c871ccbfa7286c9bdeeef11a3d83"
+    }
+  ]
+}
